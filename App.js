@@ -1,40 +1,24 @@
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, Text, View, SafeAreaView, Pressable, Modal,TextInput } from 'react-native';
 import { useState } from 'react';
-
+import Formulario from './Components/Formulario';
 
 export default function App() {
   const [modalVisible, setModalVisible] = useState(false);
   const [NombrePaciente, setNombrePaciente] = useState('');
+  const [pacientes, setPacientes] = useState([]);
+  
   return (
     <SafeAreaView style={styles.container}>
       <Text style={styles.titulo}>Administrador de citas
         <Text style={styles.tituloBold}>Veterinaria</Text>
       </Text>
 
-      <Modal 
-        style = {styles.formulario}
-        animationType = "slide" visible ={modalVisible}>
-        <View style = {styles.campo}>
-        <Text style={styles.label}>Nombre del Paciente</Text>
-        <TextInput 
-        style = {styles.input}
-        placeholder='Nombre Paciente'
-        placeholderTextColor={'#666'}
-        value={NombrePaciente}
-        onChangeText={setNombrePaciente}
-        maxLength={20} // Maximo de caracteres
-        multiline={true} //Para renglones
-        numberOfLines={4} // Limite de reglones
-        keyboardType='email-adres' // Tipo de imput
-        />
-        </View>
-
-        <Pressable style={styles.btnNuevaCita}
-        onPress={() => setModalVisible(!modalVisible)}>
-          <Text style={styles.btnTextoNuevaCita}>Boton cerrar modal</Text>
-        </Pressable>
-      </Modal>
+      {modalVisible && <Formulario
+      setModalVisible={setModalVisible}
+      pacientes={pacientes}
+      setPacientes={setPacientes}
+      />}
 
 
       <Pressable
