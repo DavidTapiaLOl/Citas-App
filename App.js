@@ -1,31 +1,53 @@
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View, SafeAreaView, Pressable, Modal,TextInput } from 'react-native';
+import { StyleSheet, Text, View, SafeAreaView, Pressable, Modal,TextInput, FlatList } from 'react-native';
 import { useState } from 'react';
 import Formulario from './Components/Formulario';
+import Paciente from './Components/Paciente';
 
 export default function App() {
   const [modalVisible, setModalVisible] = useState(false);
   const [NombrePaciente, setNombrePaciente] = useState('');
   const [pacientes, setPacientes] = useState([]);
-  
+  const [modalPaciente, setModalPaciente] = useState(false);
   return (
     <SafeAreaView style={styles.container}>
-      <Text style={styles.titulo}>Administrador de citas
+      <Text style={styles.titulo}>Administrador de citas {' '}
         <Text style={styles.tituloBold}>Veterinaria</Text>
       </Text>
 
-      {modalVisible && <Formulario
-      setModalVisible={setModalVisible}
-      pacientes={pacientes}
-      setPacientes={setPacientes}
-      />}
-
+      {/* 1. CORRECCIÓN: Quitamos el cortocircuito && para que el Modal funcione con animaciones nativas */}
+      <Formulario
+        modalVisible={modalVisible}
+        setModalVisible={setModalVisible}
+        pacientes={pacientes}
+        setPacientes={setPacientes}
+      />
 
       <Pressable
-      onPress={() => setModalVisible(!modalVisible)}
-      style={styles.btnNuevaCita}>
+        onPress={() => setModalVisible(true)}
+        style={styles.btnNuevaCita}
+      >
         <Text style={styles.btnTextoNuevaCita}>Nueva cita</Text>
       </Pressable>
+
+      {pacientes.length === 0 ? (
+        <Text style={styles.noPacientes}>No hay pacientes aún</Text>
+      ) : (
+        <FlatList
+          data={pacientes}
+          style={styles.listado} // 2. CORRECCIÓN: Era 'style', no 'styles'
+          keyExtractor={(item) => item.id}
+          renderItem={({ item }) => {
+            return (
+              <Paciente
+                item={item}
+                setModalVisible={setModalVisible}
+                setModalPaciente={setModalPaciente}
+              />
+            );
+          }}
+        />
+      )}
     </SafeAreaView>
   );
 }
