@@ -1,99 +1,115 @@
 import { View, Text, Modal, SafeAreaView, ScrollView, Pressable, TextInput, StyleSheet } from 'react-native'
-import React, { useState, useRef } from 'react'
+import React, { useState, useRef, useEffect } from 'react' // Importamos useEffect
 import { DatePicker } from "@s77rt/react-native-date-picker";
-/**
- * @typedef {import("@s77rt/react-native-date-picker").DatePickerHandle} DatePickerHandle
- */
 
-
-const Formulario = ({ modalVisible, setModalVisible, pacientes, setPacientes }) => {
+const Formulario = ({ modalVisible, setModalVisible, pacientes, setPacientes, paciente, setPaciente }) => {
   const [id, setId] = useState('');
-  const [paciente, setPaciente] = useState(''); // Añadí '' aquí para evitar 'undefined'
+  const [nombrePaciente, setNombrePaciente] = useState('');
   const [propetario, setPropetario] = useState('');
   const [email, setEmail] = useState('');
   const [telefono, setTelefono] = useState('');
-  const [fecha, setFecha] = useState('');
+  const [fecha, setFecha] = useState(new Date().toLocaleDateString());
   const [sintomas, setSintomas] = useState('');
   const datePicker = useRef(null);
-  
-  // ASEGÚRATE DE QUE ESTA LÍNEA QUEDE ASÍ, SIN 'null' ADENTRO
-  const [selectedDate, setSelectedDate] = useState(new Date()); 
+  const [selectedDate, setSelectedDate] = useState(new Date());
+
+  // DETECCIÓN: Rellenar el formulario si el objeto 'paciente' enviado desde App.js tiene un ID válido
+  useEffect(() => {
+    if (paciente?.id) {
+      setId(paciente.id);
+      setNombrePaciente(paciente.paciente); // Ajustado al nombre de tu propiedad
+      setPropetario(paciente.propetario);
+      setEmail(paciente.email);
+      setTelefono(paciente.telefono);
+      setFecha(paciente.fecha);
+      setSintomas(paciente.sintomas);
+      
+      // Intentar reconstruir el objeto Date si la fecha es válida
+      const fechaParseada = new Date(paciente.fecha);
+      if (!isNaN(fechaParseada)) setSelectedDate(fechaParseada);
+    }
+  }, [paciente, modalVisible]); // Se ejecuta cada vez que el paciente cambia o el modal se abre
 
   const manejarFecha = (fechaSeleccionada) => {
-    if (fechaSeleccionada instanceof Date && !isNaN(fechaSeleccionada)) {
-      setSelectedDate(fechaSeleccionada);
-      setFecha(fechaSeleccionada.toLocaleDateString()); // Paréntesis correctos ()
-    } else {
-      // Si el componente devuelve un string, lo convertimos a objeto Date primero
-      const nuevaFecha = new Date(fechaSeleccionada);
-      setSelectedDate(nuevaFecha);
-      setFecha(nuevaFecha.toLocaleDateString());
-    }
+    const nuevaFecha = new Date(fechaSeleccionada);
+    setSelectedDate(nuevaFecha);
+    setFecha(nuevaFecha.toLocaleDateString());
   }
+
+  // Limpieza absoluta del formulario
+  const cerrarYLimpiarFormulario = () => {
+    setPaciente({}); // MUY IMPORTANTE: Limpiar el paciente global para salir del modo edición
+    setId('');
+    setNombrePaciente('');
+    setPropetario('');
+    setEmail('');
+    setTelefono('');
+    setSintomas('');
+    const hoy = new Date();
+    setSelectedDate(hoy);
+    setFecha(hoy.toLocaleDateString());
+    setModalVisible(false);
+  }
+
   const handleGuardar = () => {
-  if ([paciente, propetario, email, telefono, fecha, sintomas].includes('')) {
-    return console.error("Ningún campo debe de estar vacío");
+    if ([nombrePaciente, propetario, email, telefono, fecha, sintomas].includes('')) {
+      return console.error("Ningún campo debe de estar vacío");
+    }
+
+    // Estructura de la cita actual editada o nueva
+    const citaActualizada = {
+      id: id || Date.now().toString(), // Si ya hay ID conserva el existente, si no genera uno nuevo
+      paciente: nombrePaciente,
+      propetario,
+      email,
+      telefono,
+      fecha,
+      sintomas
+    }
+
+    // ACTUALIZACIÓN DEPENDIENTE DEL ID
+    if (id) {
+      // Si SÍ hay ID: Recorrer, localizar y reemplazar el registro que coincida
+      const pacientesActualizados = pacientes.map(pacienteState => 
+        pacienteState.id === id ? citaActualizada : pacienteState
+      );
+      setPacientes(pacientesActualizados);
+      console.log('Cita Editada Exitosamente:', citaActualizada);
+    } else {
+      // Si NO hay ID: Genera un registro nuevo insertándose al arreglo
+      setPacientes([...pacientes, citaActualizada]);
+      console.log('Cita Creada Exitosamente:', citaActualizada);
+    }
+
+    cerrarYLimpiarFormulario();
   }
-
-  const nuevaCita = {
-    id: Date.now().toString(),
-    paciente,
-    propetario,
-    email,
-    telefono,
-    fecha,
-    sintomas
-  }
-
-  setPacientes([...pacientes, nuevaCita]); // Tip extra: Usa el spread operator para no borrar los pacientes anteriores
-
-  console.log('Cita Guardada Exitosamente:', nuevaCita);
-
-  // Limpiar el formulario
-  setPaciente('');
-  setPropetario('');
-  setEmail('');
-  setTelefono('');
-  setFecha('');
-  setSintomas('');
-  setSelectedDate(new Date()); // <--- Reinicia a la fecha de hoy, evita dejarlo vacío o en null
-
-  setModalVisible(false);
-}
 
   return (
-    <Modal
-      animationType='slide'
-      visible={modalVisible}
-    >
+    <Modal animationType='slide' visible={modalVisible}>
       <SafeAreaView style={styles.formulario}>
         <ScrollView>
 
+          {/* CAMBIO DINÁMICO DE INTERFAZ EN EL TÍTULO */}
           <Text style={styles.titulo}>
-            Nueva <Text style={styles.tituloBold}>Cita</Text>
+            {id ? 'Editar' : 'Nueva'} <Text style={styles.tituloBold}>Cita</Text>
           </Text>
 
-          <Pressable
-            style={styles.btnCancelar}
-            onPress={() => setModalVisible(false)}
-          >
+          <Pressable style={styles.btnCancelar} onPress={cerrarYLimpiarFormulario}>
             <Text style={styles.btnCancelarTexto}>X Cancelar</Text>
           </Pressable>
 
-          {/* 1. Nombre del Paciente */}
           <View style={styles.campo}>
             <Text style={styles.label}>Nombre del Paciente</Text>
             <TextInput
               style={styles.input}
               placeholder='Nombre Paciente'
               placeholderTextColor={'#666'}
-              value={paciente}
-              onChangeText={setPaciente}
+              value={nombrePaciente}
+              onChangeText={setNombrePaciente}
               maxLength={40}
             />
           </View>
 
-          {/* 2. Nombre del Propietario */}
           <View style={styles.campo}>
             <Text style={styles.label}>Nombre del Propietario</Text>
             <TextInput
@@ -105,7 +121,6 @@ const Formulario = ({ modalVisible, setModalVisible, pacientes, setPacientes }) 
             />
           </View>
 
-          {/* 3. Email del Propietario */}
           <View style={styles.campo}>
             <Text style={styles.label}>Email</Text>
             <TextInput
@@ -119,7 +134,6 @@ const Formulario = ({ modalVisible, setModalVisible, pacientes, setPacientes }) 
             />
           </View>
 
-          {/* 4. Teléfono del Propietario */}
           <View style={styles.campo}>
             <Text style={styles.label}>Teléfono</Text>
             <TextInput
@@ -133,61 +147,20 @@ const Formulario = ({ modalVisible, setModalVisible, pacientes, setPacientes }) 
             />
           </View>
 
-          {/* 5. Fecha Alta (Temporalmente como texto plano) */}
           <View style={styles.campo}>
-            <Text style={styles.label}>Fecha</Text>
-            <TextInput
-              style={styles.input}
-              placeholder='Ej. 25 de Octubre 2026'
-              placeholderTextColor={'#666'}
-              value={fecha}
-              onChangeText={setFecha}
-            />
-          </View>
-
-
-          <Text>
-  Fecha Alta: {selectedDate && typeof selectedDate.toLocaleDateString === 'function' 
-    ? selectedDate.toLocaleDateString() 
-    : ''}
-</Text>
-          <View>
-            <Pressable
-              style={styles.inputPicker}
-              onPress={() => datePicker.current?.showPicker()}
-            >
-              <Text
-                style={[
-                  styles.inputText,
-                  !selectedDate && styles.placeholderText, // Aplica color gris si no hay fecha
-                ]}
-              >
-                {selectedDate
-                  ? selectedDate.toLocaleString([], {
-                      day: "2-digit",
-                      month: "2-digit",
-                      year: "numeric",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })
-                  : "Selecciona Fecha y Hora..."}
-              </Text>
+            <Text style={styles.label}>Fecha Alta</Text>
+            <Pressable style={styles.inputPicker} onPress={() => datePicker.current?.showPicker()}>
+              <Text style={styles.inputText}>{fecha}</Text>
               <Text style={styles.iconoCalendario}>📅</Text>
             </Pressable>
-            <DatePicker
-              ref={datePicker}
-              type="date"
-              value={selectedDate}
-              onChange={manejarFecha}
-            />
+            <DatePicker ref={datePicker} type="date" value={selectedDate} onChange={manejarFecha} />
           </View>
 
-          {/* 6. Síntomas */}
           <View style={styles.campo}>
             <Text style={styles.label}>Síntomas</Text>
             <TextInput
               style={[styles.input, styles.sintomasInput]}
-              placeholder='Describe los síntomas del paciente'
+              placeholder='Describe los síntomas'
               placeholderTextColor={'#666'}
               value={sintomas}
               onChangeText={setSintomas}
@@ -196,12 +169,11 @@ const Formulario = ({ modalVisible, setModalVisible, pacientes, setPacientes }) 
             />
           </View>
 
-          {/* Botón Guardar Cita */}
-          <Pressable
-            style={styles.btnNuevaCita}
-            onPress={handleGuardar}
-          >
-            <Text style={styles.btnNuevaCitaTexto}>Guardar Cita</Text>
+          {/* CAMBIO DINÁMICO DE INTERFAZ EN EL BOTÓN */}
+          <Pressable style={styles.btnNuevaCita} onPress={handleGuardar}>
+            <Text style={styles.btnNuevaCitaTexto}>
+              {id ? 'Editar Paciente' : 'Guardar Cita'}
+            </Text>
           </Pressable>
 
         </ScrollView>
@@ -282,7 +254,7 @@ const styles = StyleSheet.create({
   },
   inputText: {
     fontSize: 16,
-    color: "#000", 
+    color: "#000",
   },
   placeholderText: {
     color: "#666",
